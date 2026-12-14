@@ -294,13 +294,20 @@ async function renderNew() {
         }
         const ciphertext = otp(bericht, sleutel, 1);
         const keyLine = Number(document.getElementById('keyline').value);
-        await api.send({
-            recipient: document.getElementById('recipient').value.trim(),
-            subject: document.getElementById('subject').value,
-            body: ciphertext,
-            keyLine: keyLine,
-            mac: await maakMac(document.getElementById('hmackey').value, macData(keyLine, ciphertext)),
-        });
+        try {
+            await api.send({
+                recipient: document.getElementById('recipient').value.trim(),
+                subject: document.getElementById('subject').value,
+                body: ciphertext,
+                keyLine: keyLine,
+                mac: await maakMac(document.getElementById('hmackey').value, macData(keyLine, ciphertext)),
+            });
+        } catch (error) {
+            // Bijvoorbeeld: deze lijn van het codeboek is in dit gesprek al gebruikt.
+            // Het formulier blijft staan, zodat je enkel de lijn hoeft aan te passen.
+            alert(error.message);
+            return;
+        }
         location.hash = '#/inbox';
     });
 }

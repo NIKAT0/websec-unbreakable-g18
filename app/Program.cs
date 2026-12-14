@@ -208,8 +208,45 @@ api.MapPost("/messages", async (Message message, ClaimsPrincipal principal, Open
     message.Id = 0;
     message.SentAt = DateTime.UtcNow;
 
+    // Het codeboek telt 50 lijnen. De browser beperkt het invoerveld al, maar
+    // alles in de browser is te omzeilen, dus de API controleert het opnieuw.
+    if (message.KeyLine < 1 || message.KeyLine > Message.CodebookLines)
+    {
+        return Results.Problem(
+            detail: $"De lijn uit het codeboek moet tussen 1 en {Message.CodebookLines} liggen.",
+            statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    // Een one-time pad is alleen onbreekbaar zolang elke sleutellijn EEN keer
+    // gebruikt wordt. Gebruik je er twee keer dezelfde, dan valt de sleutel weg
+    // zodra je de twee ciphertexten van elkaar aftrekt, en liggen beide
+    // berichten tegen elkaar open. Afzender en ontvanger delen hetzelfde
+    // codeboek, dus de lijn moet vrij zijn in dit gesprek, in beide richtingen.
+    var ik = message.Sender;
+    var jij = message.Recipient;
+    if (await db.Messages.AnyAsync(m => m.KeyLine == message.KeyLine
+            && ((m.Sender == ik && m.Recipient == jij) || (m.Sender == jij && m.Recipient == ik))))
+    {
+        return Results.Problem(
+            detail: $"Lijn {message.KeyLine} van het codeboek is al gebruikt in dit gesprek. Kies een lijn die nog vrij is.",
+            statusCode: StatusCodes.Status409Conflict);
+    }
+
     db.Messages.Add(message);
-    await db.SaveChangesAsync();
+
+    try
+    {
+        await db.SaveChangesAsync();
+    }
+    catch (DbUpdateException)
+    {
+        // De unieke index in de databank greep in: twee verzoeken kwamen tegelijk
+        // door de controle hierboven. De controle geeft een nette fout, de index
+        // maakt ze waar; zonder index is dit een race condition.
+        return Results.Problem(
+            detail: $"Lijn {message.KeyLine} van het codeboek is al gebruikt in dit gesprek. Kies een lijn die nog vrij is.",
+            statusCode: StatusCodes.Status409Conflict);
+    }
 
     // De relatie afzender/ontvanger ↔ bericht naar de PDP schrijven, zodat
     // de autorisatie (lezen/verwijderen) op dit bericht klopt.
