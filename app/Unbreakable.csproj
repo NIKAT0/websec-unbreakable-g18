@@ -9,6 +9,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Microsoft.IdentityModel.Tokens trekt Microsoft.Bcl.Cryptography 10.0.2 binnen.
+         Die versie is kwetsbaar voor CVE-2026-128145 (denial of service, gepubliceerd
+         10/12/2026); gepatcht vanaf 10.0.16. NuGet neemt bij een transitieve
+         afhankelijkheid de laagste versie die voldoet, dus de patch komt er enkel met
+         een directe referentie. Weghalen zodra IdentityModel.Tokens zelf hoger gaat. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.*" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.*" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.*" />
     <PackageReference Include="OpenFga.Sdk" Version="0.10.*" />
